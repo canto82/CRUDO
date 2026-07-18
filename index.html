@@ -564,14 +564,14 @@
     // stato iniziale: vasca vuota, in attesa
     applyColor(palette[colorIndex]);
     setTint(0);
-    status.textContent = 'Passa il mouse';
+    status.textContent = 'Passa qui sopra!';
 
     function resetForNextTime(){
       setTint(0);
       garment.classList.remove('dipping');
       colorIndex = (colorIndex + 1) % palette.length;
       applyColor(palette[colorIndex]);
-      status.textContent = 'Passa il mouse';
+      status.textContent = 'Passa qui sopra!';
       filling = false;
     }
 
