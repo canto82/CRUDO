@@ -2,9 +2,8 @@
 <html lang="it">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Crudo — Tela grezza, tinta a mano</title>
-<link rel="icon" type="image/png" href="crudo.png">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
+<title>CRUDO Manifacturing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@400;600;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -173,7 +172,7 @@
   }
   .vat-liquid{
     position:absolute; left:0; right:0; bottom:0;
-    height:calc(var(--tint) * 0.7);
+    height:var(--tint);
     background:linear-gradient(180deg, var(--dye-from), var(--dye-mid) 55%, var(--dye-deep));
   }
   .vat-wave{ position:absolute; top:-11px; left:0; width:200%; height:22px; animation:waveScroll 7s linear infinite; }
@@ -181,8 +180,8 @@
   @keyframes waveScroll{ to{ transform:translateX(-50%); } }
 
   .vat-garment-wrap{
-    position:absolute; left:50%; bottom:14%; width:52%; max-width:150px;
-    transform:translate(-50%, 0);
+    position:absolute; left:50%; top:50%; width:52%; max-width:150px;
+    transform:translate(-50%, -50%); z-index:1;
   }
   .vat-garment-wrap svg{ width:100%; height:auto; display:block; }
   .vat-base path{ fill:var(--canvas); stroke:var(--ink); stroke-width:2; }
@@ -549,7 +548,7 @@
       { from:'#6B5A87', mid:'#3F3358', deep:'#221B32', label:'Melanzana' }
     ];
     var colorIndex = 0;
-    var target = 86;
+    var target = 100;
     var fillDuration = 3200;
     var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var rafId = null;
@@ -608,6 +607,9 @@
 
     panel.addEventListener('mouseenter', startFill);
     panel.addEventListener('focus', startFill);
+    // su mobile non esiste hover: il tocco avvia il riempimento
+    panel.addEventListener('touchstart', startFill, { passive:true });
+    panel.addEventListener('click', startFill);
   })();
 
   // Navbar chiara solo mentre "Il processo" è dietro la barra
