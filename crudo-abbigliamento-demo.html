@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Crudo — Tela grezza, tinta a mano</title>
+<link rel="icon" type="image/png" href="crudo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@400;600;700;900&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --canvas:#E8E2D3;
+    --canvas-2:#DCD4C0;
+    --ink:#17140F;
+    --indigo:#233A5E;
+    --indigo-deep:#131F33;
+    --indigo-light:#3E5C8A;
+    --rust:#9C5233;
+    --line: rgba(23,20,15,0.16);
+    --dye: 0;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html{ scroll-behavior:smooth; }
+  body{
+    background:var(--canvas);
+    color:var(--ink);
+    font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    overflow-x:hidden;
+    cursor:default;
+  }
+  ::selection{ background:var(--indigo); color:var(--canvas); }
+  a{ color:inherit; text-decoration:none; }
+  img,svg{ display:block; max-width:100%; }
+  :focus-visible{ outline:2px solid var(--rust); outline-offset:3px; }
+
+  .display{ font-family:'Big Shoulders Display', sans-serif; text-transform:uppercase; }
+  .mono{ font-family:'IBM Plex Mono', monospace; letter-spacing:0.03em; }
+
+  .wrap{ max-width:1200px; margin:0 auto; padding:0 32px; }
+
+  /* subtle grain texture */
+  body::before{
+    content:'';
+    position:fixed; inset:0; z-index:1; pointer-events:none;
+    opacity:0.05; mix-blend-mode:multiply;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* custom cursor (fine pointer only) */
+  .cursor-dot, .cursor-ring{
+    position:fixed; top:0; left:0; pointer-events:none; z-index:999;
+    border-radius:50%; transform:translate(-50%,-50%);
+    display:none;
+  }
+  .cursor-dot{ width:6px; height:6px; background:var(--ink); }
+  .cursor-ring{ width:34px; height:34px; border:1px solid var(--ink); opacity:0.5; transition:width .25s ease, height .25s ease, opacity .25s ease; }
+  @media (hover:hover) and (pointer:fine){
+    .cursor-dot, .cursor-ring{ display:block; }
+  }
+  .cursor-ring.grow{ width:60px; height:60px; opacity:0.9; border-color:var(--rust); }
+
+  /* ---------- NAV ---------- */
+  nav{
+    position:fixed; top:0; left:0; right:0; z-index:50;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:24px 32px;
+  }
+  .nav-mark{ font-family:'Big Shoulders Display', sans-serif; font-weight:700; font-size:1.4rem; letter-spacing:0.02em; text-transform:uppercase; }
+  .nav-links{ display:flex; gap:30px; }
+  .nav-links a{
+    font-family:'IBM Plex Mono', monospace; font-size:0.7rem; text-transform:uppercase; letter-spacing:0.12em;
+    position:relative; padding-bottom:3px;
+  }
+  .nav-links a::after{
+    content:''; position:absolute; left:0; bottom:0; width:100%; height:1px;
+    background:var(--ink); transform:scaleX(0); transform-origin:right; transition:transform .35s cubic-bezier(.65,0,.35,1);
+  }
+  .nav-links a:hover::after{ transform:scaleX(1); transform-origin:left; }
+  @media (max-width:680px){ .nav-links{ display:none; } }
+
+  .nav-mark, .nav-links a{ transition:color .08s linear; }
+  nav.on-dark .nav-mark, nav.on-dark .nav-links a{ color:var(--canvas); }
+  nav.on-dark .nav-links a::after{ background:var(--canvas); }
+
+  /* ---------- HERO ---------- */
+  .hero{
+    min-height:100svh; position:relative;
+    display:flex; flex-direction:column; justify-content:center;
+    padding:130px 32px 0;
+  }
+  .hero-eyebrow{
+    font-family:'IBM Plex Mono', monospace; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.18em;
+    color:var(--rust); margin-bottom:20px; opacity:0; animation:fadeUp .8s ease forwards; animation-delay:.1s;
+  }
+  .hero-word{ line-height:0.82; }
+  .hero-word .row{ display:flex; overflow:hidden; }
+  .hero-word span{
+    display:inline-block;
+    font-weight:900;
+    font-size:clamp(4.6rem, 15vw, 11.5rem);
+    letter-spacing:-0.01em;
+    opacity:0; transform:translateY(105%) rotate(3deg);
+    animation:letterRise .95s cubic-bezier(.16,1,.3,1) forwards;
+  }
+  @keyframes letterRise{ to{ opacity:1; transform:translateY(0) rotate(0); } }
+  @keyframes fadeUp{ from{ opacity:0; transform:translateY(14px);} to{ opacity:1; transform:translateY(0);} }
+
+  .hero-sub{
+    max-width:480px; margin-top:26px; font-size:1.08rem; line-height:1.65; color:#3a352c;
+    opacity:0; animation:fadeUp .8s ease forwards; animation-delay:.9s;
+  }
+  .hero-cta-row{
+    margin-top:38px; display:flex; align-items:center; gap:20px;
+    opacity:0; animation:fadeUp .8s ease forwards; animation-delay:1.05s;
+  }
+  .magnetic-btn{
+    display:inline-flex; align-items:center; gap:10px;
+    background:var(--ink); color:var(--canvas);
+    font-family:'IBM Plex Mono', monospace; font-size:0.76rem; text-transform:uppercase; letter-spacing:0.1em; font-weight:500;
+    padding:16px 26px; border-radius:2px; position:relative;
+    transition:background .3s ease;
+  }
+  .magnetic-btn span{ display:inline-block; transition:transform .2s ease; }
+  .magnetic-btn:hover{ background:var(--indigo); }
+  .hero-scroll-tag{
+    font-family:'IBM Plex Mono', monospace; font-size:0.7rem; color:#6b6455; text-transform:uppercase; letter-spacing:0.1em;
+  }
+
+  /* marquee */
+  .marquee{
+    border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+    padding:16px 0; margin-top:70px; overflow:hidden; white-space:nowrap;
+  }
+  .marquee-track{ display:inline-flex; gap:0; animation:scroll 26s linear infinite; }
+  .marquee-track span{
+    font-family:'Big Shoulders Display', sans-serif; font-weight:600; font-size:1.15rem;
+    text-transform:uppercase; letter-spacing:0.03em; padding:0 28px;
+    display:inline-flex; align-items:center; gap:28px;
+  }
+  .marquee-track span::after{ content:'—'; color:var(--rust); }
+  @keyframes scroll{ to{ transform:translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce){ .marquee-track{ animation:none; } }
+
+  /* ---------- reveal utility ---------- */
+  .reveal{ opacity:0; transform:translateY(28px); transition:opacity .9s cubic-bezier(.16,1,.3,1), transform .9s cubic-bezier(.16,1,.3,1); }
+  .reveal.in{ opacity:1; transform:translateY(0); }
+  .wipe{
+    clip-path: inset(0 100% 0 0); transition: clip-path 1s cubic-bezier(.16,1,.3,1);
+  }
+  .wipe.in{ clip-path: inset(0 0 0 0); }
+
+  .section-label{
+    font-family:'IBM Plex Mono', monospace; font-size:0.72rem; text-transform:uppercase; letter-spacing:0.18em; color:var(--rust);
+    margin-bottom:18px;
+  }
+
+  /* ---------- MANIFESTO + DYE PANEL (signature) ---------- */
+  .manifesto{ padding:150px 0 120px; }
+  .manifesto-grid{ display:grid; grid-template-columns:1fr 1fr; gap:70px; align-items:center; }
+  @media (max-width:900px){ .manifesto-grid{ grid-template-columns:1fr; gap:50px; } }
+  .manifesto h2{
+    font-family:'Big Shoulders Display', sans-serif; font-weight:700; text-transform:uppercase;
+    font-size:clamp(2.2rem, 4.2vw, 3.4rem); line-height:1.05; letter-spacing:-0.01em;
+  }
+  .manifesto p{ margin-top:22px; font-size:1.03rem; line-height:1.75; color:#3a352c; max-width:480px; }
+
+  .vat-panel{
+    --tint: 0%;
+    --dye-from:#3E5C8A; --dye-mid:#233A5E; --dye-deep:#131F33;
+    position:relative; aspect-ratio:3/4; border-radius:2px; overflow:hidden;
+    border:1px solid var(--line); background:var(--canvas-2); cursor:pointer;
+  }
+  .vat-liquid{
+    position:absolute; left:0; right:0; bottom:0;
+    height:calc(var(--tint) * 0.7);
+    background:linear-gradient(180deg, var(--dye-from), var(--dye-mid) 55%, var(--dye-deep));
+  }
+  .vat-wave{ position:absolute; top:-11px; left:0; width:200%; height:22px; animation:waveScroll 7s linear infinite; }
+  .vat-wave path{ fill:var(--dye-from); opacity:0.6; }
+  @keyframes waveScroll{ to{ transform:translateX(-50%); } }
+
+  .vat-garment-wrap{
+    position:absolute; left:50%; bottom:14%; width:52%; max-width:150px;
+    transform:translate(-50%, 0);
+  }
+  .vat-garment-wrap svg{ width:100%; height:auto; display:block; }
+  .vat-base path{ fill:var(--canvas); stroke:var(--ink); stroke-width:2; }
+  .vat-indigo{ position:absolute; inset:0; clip-path: inset(calc(100% - var(--tint)) 0 0 0); }
+  .vat-indigo path{ fill:var(--dye-mid); stroke:var(--dye-mid); stroke-width:2; }
+
+  .vat-tag{
+    position:absolute; top:18px; left:18px; z-index:2;
+    font-family:'IBM Plex Mono', monospace; font-size:0.68rem; letter-spacing:0.1em;
+    color:var(--canvas); text-transform:uppercase; mix-blend-mode:difference;
+  }
+  .vat-readout{
+    position:absolute; right:18px; bottom:18px; z-index:2; text-align:right;
+    font-family:'IBM Plex Mono', monospace; font-size:0.72rem; letter-spacing:0.06em;
+    color:var(--canvas); text-transform:uppercase; mix-blend-mode:difference;
+  }
+  .vat-readout .status{ font-size:0.95rem; display:block; font-weight:600; margin-top:2px; }
+
+  /* ---------- COLLEZIONE ---------- */
+  .collezione{ padding:100px 0 140px; }
+  .col-head{ margin-bottom:60px; max-width:640px; }
+  .col-head h2{
+    font-family:'Big Shoulders Display', sans-serif; font-weight:700; text-transform:uppercase;
+    font-size:clamp(2.2rem, 4.2vw, 3.4rem); line-height:1.05;
+  }
+  .grid{ display:grid; grid-template-columns:repeat(3, 1fr); gap:2px; background:var(--line); border:1px solid var(--line); }
+  @media (max-width:900px){ .grid{ grid-template-columns:repeat(2, 1fr); } }
+  @media (max-width:600px){ .grid{ grid-template-columns:1fr; } }
+
+  .card{
+    background:var(--canvas); padding:36px 28px 28px;
+    position:relative; overflow:hidden;
+    transform-style:preserve-3d; transition:transform .15s ease;
+  }
+  .card-sketch{ height:160px; display:flex; align-items:center; justify-content:center; }
+  .card-sketch svg{ width:100px; height:130px; overflow:visible; }
+  .card-sketch path{
+    fill:none; stroke:var(--ink); stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round;
+    stroke-dasharray: var(--len); stroke-dashoffset: var(--len);
+    transition: stroke-dashoffset 1.5s cubic-bezier(.16,1,.3,1);
+  }
+  .card.drawn .card-sketch path{ stroke-dashoffset:0; }
+  .card h4{
+    font-family:'Big Shoulders Display', sans-serif; font-weight:700; text-transform:uppercase;
+    font-size:1.35rem; margin-top:18px; letter-spacing:0.01em;
+  }
+  .card .fabric{ font-family:'IBM Plex Mono', monospace; font-size:0.72rem; color:#6b6455; margin-top:6px; text-transform:uppercase; letter-spacing:0.05em; }
+  .card .row-bottom{ display:flex; align-items:center; justify-content:space-between; margin-top:18px; padding-top:14px; border-top:1px solid var(--line); }
+  .card .price{ font-family:'IBM Plex Mono', monospace; font-size:0.95rem; color:var(--indigo); font-weight:600; }
+  .card .batch{ font-family:'IBM Plex Mono', monospace; font-size:0.65rem; color:var(--rust); text-transform:uppercase; letter-spacing:0.08em; }
+
+  /* ---------- PROCESSO ---------- */
+  .processo{ padding:120px 0; background:var(--ink); color:var(--canvas); }
+  .processo .section-label{ color:var(--rust); }
+  .processo h2{
+    font-family:'Big Shoulders Display', sans-serif; font-weight:700; text-transform:uppercase;
+    font-size:clamp(2.2rem, 4.2vw, 3.4rem); line-height:1.05; margin-bottom:70px; max-width:600px;
+  }
+  .steps{ position:relative; display:grid; grid-template-columns:repeat(4,1fr); gap:36px; }
+  @media (max-width:900px){ .steps{ grid-template-columns:1fr 1fr; } }
+  @media (max-width:560px){ .steps{ grid-template-columns:1fr; } }
+  .steps::before{
+    content:''; position:absolute; top:14px; left:0; right:0; height:1px;
+    background:rgba(232,226,211,0.2); transform-origin:left; transform:scaleX(0);
+    transition:transform 1.4s cubic-bezier(.16,1,.3,1);
+  }
+  .steps.in::before{ transform:scaleX(1); }
+  .step{ position:relative; padding-top:40px; }
+  .step .n{ font-family:'IBM Plex Mono', monospace; font-size:0.8rem; color:var(--rust); position:absolute; top:0; left:0;
+    background:var(--ink); padding-right:10px; }
+  .step h5{ font-family:'Big Shoulders Display', sans-serif; text-transform:uppercase; font-weight:700; font-size:1.2rem; margin-bottom:10px; }
+  .step p{ font-size:0.9rem; line-height:1.6; color:#c9c3b4; }
+
+  .stat-strip{ margin-top:90px; display:flex; gap:60px; flex-wrap:wrap; border-top:1px solid rgba(232,226,211,0.2); padding-top:40px; }
+  .stat{ }
+  .stat .val{ font-family:'Big Shoulders Display', sans-serif; font-weight:900; font-size:3.2rem; color:var(--canvas); line-height:1; }
+  .stat .val span{ color:var(--rust); }
+  .stat .lab{ font-family:'IBM Plex Mono', monospace; font-size:0.7rem; text-transform:uppercase; letter-spacing:0.1em; color:#a49c8a; margin-top:8px; }
+
+  /* ---------- NEWSLETTER / FOOTER ---------- */
+  .newsletter{ padding:130px 0 70px; }
+  .nl-grid{ display:grid; grid-template-columns:1.2fr 1fr; gap:60px; align-items:end; }
+  @media (max-width:840px){ .nl-grid{ grid-template-columns:1fr; gap:40px; } }
+  .newsletter h2{
+    font-family:'Big Shoulders Display', sans-serif; font-weight:700; text-transform:uppercase;
+    font-size:clamp(2.4rem, 6vw, 4rem); line-height:0.95;
+  }
+  .nl-form{ display:flex; border-bottom:1px solid var(--ink); padding-bottom:12px; gap:12px; }
+  .nl-form input{
+    flex:1; background:none; border:none; font-family:'IBM Plex Mono', monospace; font-size:0.95rem;
+    color:var(--ink); outline:none;
+  }
+  .nl-form input::placeholder{ color:#8a8270; }
+  .nl-form button{
+    font-family:'IBM Plex Mono', monospace; font-size:0.75rem; text-transform:uppercase; letter-spacing:0.1em;
+    background:none; border:none; color:var(--ink); cursor:pointer; display:flex; align-items:center; gap:8px;
+  }
+  .nl-form button span{ transition:transform .25s ease; display:inline-block; }
+  .nl-form button:hover span{ transform:translateX(6px); }
+
+  footer{
+    border-top:1px solid var(--line); margin-top:90px; padding:26px 32px;
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;
+    font-family:'IBM Plex Mono', monospace; font-size:0.7rem; color:#6b6455; text-transform:uppercase; letter-spacing:0.08em;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+    .reveal, .wipe{ opacity:1; transform:none; clip-path:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="cursor-dot" id="cursorDot"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+<nav>
+  <div class="nav-mark">Crudo</div>
+  <div class="nav-links">
+    <a href="#manifesto">Manifesto</a>
+    <a href="#collezione">Collezione</a>
+    <a href="#processo">Processo</a>
+    <a href="#newsletter">Contatti</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-eyebrow">Piccolo lotto — tinto a mano — Prato, Toscana</div>
+    <h1 class="hero-word">
+      <div class="row">
+        <span style="animation-delay:.15s">C</span>
+        <span style="animation-delay:.21s">R</span>
+        <span style="animation-delay:.27s">U</span>
+        <span style="animation-delay:.33s">D</span>
+        <span style="animation-delay:.39s">O</span>
+      </div>
+    </h1>
+    <p class="hero-sub">Tela grezza tagliata a mano, tinta capo per capo nella vasca d'indaco. Nessun capo esce identico all'altro: il colore decide da solo dove fermarsi.</p>
+    <div class="hero-cta-row">
+      <a href="#collezione" class="magnetic-btn" data-magnetic><span>Vedi la collezione →</span></a>
+      <div class="hero-scroll-tag">Scorri per la storia ↓</div>
+    </div>
+  </div>
+  <div class="marquee wrap" style="padding-left:0; padding-right:0;">
+    <div class="marquee-track">
+      <span>Tela grezza 14oz</span><span>Indaco naturale</span><span>Lotti da 30 capi</span><span>Tinto a mano</span><span>Fatto a Prato</span>
+      <span>Tela grezza 14oz</span><span>Indaco naturale</span><span>Lotti da 30 capi</span><span>Tinto a mano</span><span>Fatto a Prato</span>
+    </div>
+  </div>
+</header>
+
+<section class="manifesto wrap" id="manifesto">
+  <div class="manifesto-grid">
+    <div class="reveal">
+      <div class="section-label">01 — Il manifesto</div>
+      <h2 class="wipe">Il colore non si stampa.<br>Si lascia succedere.</h2>
+      <p>Ogni capo nasce chiaro, colore della tela grezza. Poi entra nella vasca: due minuti, tre immersioni, mai lo stesso tempo due volte. L'indaco non è uniforme per scelta — le pieghe restano più chiare, le cuciture trattengono colore in più. È la prova che qualcuno, con le mani, l'ha immerso davvero.</p>
+      <p>Guarda: il capo qui a fianco entra in vasca tre volte, come succede davvero in laboratorio. Ogni immersione lo scurisce un po' di più, senza fretta.</p>
+    </div>
+    <div class="vat-panel" id="vatPanel">
+      <div class="vat-tag">Vasca 03 — Indaco</div>
+      <div class="vat-readout">Stato<span class="status" id="vatStatus">In attesa</span></div>
+      <div class="vat-garment-wrap" id="vatGarment">
+        <svg class="vat-base" viewBox="0 0 120 140"><path d="M38,18 L50,8 L60,18 L70,8 L82,18 L96,38 L82,50 L76,40 L76,128 L44,128 L44,40 L38,50 L24,38 Z"/></svg>
+        <div class="vat-indigo" id="vatIndigo">
+          <svg viewBox="0 0 120 140"><path d="M38,18 L50,8 L60,18 L70,8 L82,18 L96,38 L82,50 L76,40 L76,128 L44,128 L44,40 L38,50 L24,38 Z"/></svg>
+        </div>
+      </div>
+      <div class="vat-liquid">
+        <svg class="vat-wave" viewBox="0 0 200 22" preserveAspectRatio="none">
+          <path d="M0,11 C 25,20 45,2 70,11 C 95,20 115,2 140,11 C 165,20 185,2 200,11 L200,22 L0,22 Z M100,11 C 125,20 145,2 170,11 C 195,20 215,2 240,11 C 265,20 285,2 300,11 L300,22 L100,22 Z"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="collezione wrap" id="collezione">
+  <div class="col-head reveal">
+    <div class="section-label">02 — La collezione</div>
+    <h2>Sei capi, un solo colore che cambia ogni volta.</h2>
+  </div>
+  <div class="grid">
+
+    <div class="card">
+      <div class="card-sketch">
+        <svg viewBox="0 0 120 140"><path d="M38,18 L50,8 L60,18 L70,8 L82,18 L96,38 L82,50 L76,40 L76,128 L44,128 L44,40 L38,50 L24,38 Z"/></svg>
+      </div>
+      <h4>Giacca Officina</h4>
+      <div class="fabric">Tela grezza 14oz</div>
+      <div class="row-bottom"><span class="price">€280</span><span class="batch">Lotto di 30</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-sketch">
+        <svg viewBox="0 0 120 140"><path d="M32,10 L88,10 L88,28 L76,28 L79,130 L61,130 L60,50 L59,130 L41,130 L44,28 L32,28 Z"/></svg>
+      </div>
+      <h4>Pantalone Largo</h4>
+      <div class="fabric">Cotone indaco</div>
+      <div class="row-bottom"><span class="price">€190</span><span class="batch">Lotto di 30</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-sketch">
+        <svg viewBox="0 0 120 140"><path d="M42,14 L52,8 L60,16 L68,8 L78,14 L95,32 L80,44 L74,34 L74,128 L46,128 L46,34 L40,44 L25,32 Z"/></svg>
+      </div>
+      <h4>Camicia Cruda</h4>
+      <div class="fabric">Lino non trattato</div>
+      <div class="row-bottom"><span class="price">€160</span><span class="batch">Lotto di 30</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-sketch">
+        <svg viewBox="0 0 120 140"><path d="M28,45 L92,45 L86,124 L34,124 Z M44,45 C44,24 76,24 76,45"/></svg>
+      </div>
+      <h4>Tote Vasca</h4>
+      <div class="fabric">Tela riciclata</div>
+      <div class="row-bottom"><span class="price">€90</span><span class="batch">Lotto di 30</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-sketch">
+        <svg viewBox="0 0 120 140"><path d="M18,55 C40,42 55,68 75,52 C88,42 98,50 104,58 M18,55 L10,66 M104,58 L112,50" /></svg>
+      </div>
+      <h4>Sciarpa Bagnata</h4>
+      <div class="fabric">Lana tinta a mano</div>
+      <div class="row-bottom"><span class="price">€110</span><span class="batch">Lotto di 30</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-sketch">
+        <svg viewBox="0 0 120 140"><path d="M48,10 L60,6 L72,10 L78,28 L100,128 L20,128 L42,28 Z M50,28 L70,28"/></svg>
+      </div>
+      <h4>Abito Lungo Terra</h4>
+      <div class="fabric">Cotone rustico</div>
+      <div class="row-bottom"><span class="price">€240</span><span class="batch">Lotto di 30</span></div>
+    </div>
+
+  </div>
+</section>
+
+<section class="processo" id="processo">
+  <div class="wrap">
+    <div class="section-label reveal">03 — Il processo</div>
+    <h2 class="reveal">Quattro passaggi, sempre nello stesso ordine.</h2>
+    <div class="steps reveal">
+      <div class="step">
+        <div class="n">01</div>
+        <h5>Tessitura grezza</h5>
+        <p>Tela pesante, ordita larga: trattiene più colore nelle fasi successive.</p>
+      </div>
+      <div class="step">
+        <div class="n">02</div>
+        <h5>Taglio a mano</h5>
+        <p>Ogni pattern tagliato singolarmente, non impilato. Nessuna serie identica.</p>
+      </div>
+      <div class="step">
+        <div class="n">03</div>
+        <h5>Bagno d'indaco</h5>
+        <p>Immersioni brevi e ripetute in vasca naturale, mai cronometrate allo stesso modo.</p>
+      </div>
+      <div class="step">
+        <div class="n">04</div>
+        <h5>Asciugatura al sole</h5>
+        <p>All'aperto, in cortile. Il colore si fissa e si schiarisce leggermente, per l'ultima volta.</p>
+      </div>
+    </div>
+
+    <div class="stat-strip">
+      <div class="stat"><div class="val" data-count="30">0</div><div class="lab">Capi per lotto, mai di più</div></div>
+      <div class="stat"><div class="val"><span data-count="100">0</span><span>%</span></div><div class="lab">Indaco di origine naturale</div></div>
+      <div class="stat"><div class="val" data-count="9">0</div><div class="lab">Anni di lavorazione a Prato</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="newsletter wrap" id="newsletter">
+  <div class="nl-grid">
+    <div class="reveal">
+      <h2>Il prossimo<br>lotto esce<br>a settembre.</h2>
+    </div>
+    <div class="reveal">
+      <form class="nl-form" onsubmit="return false;">
+        <input type="email" placeholder="La tua email" required>
+        <button type="submit"><span>Avvisami →</span></button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div>© Crudo — Tela grezza, tinta a mano</div>
+  <div>Sito demo · progettato per portfolio</div>
+</footer>
+
+<script>
+  // Reveal on scroll (fade + wipe)
+  (function(){
+    var els = document.querySelectorAll('.reveal, .wipe, .steps');
+    if (!('IntersectionObserver' in window)) {
+      els.forEach(function(el){ el.classList.add('in'); });
+      return;
+    }
+    var obs = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in');
+          obs.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.18 });
+    els.forEach(function(el){ obs.observe(el); });
+  })();
+
+  // SVG line-draw on cards
+  (function(){
+    var cards = document.querySelectorAll('.card');
+    cards.forEach(function(card){
+      var path = card.querySelector('path');
+      if (path) {
+        var len = path.getTotalLength();
+        path.style.setProperty('--len', len);
+      }
+    });
+    var obs = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (entry.isIntersecting) {
+          entry.target.classList.add('drawn');
+          obs.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.35 });
+    cards.forEach(function(c){ obs.observe(c); });
+
+    // tilt effect
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      cards.forEach(function(card){
+        card.addEventListener('mousemove', function(e){
+          var r = card.getBoundingClientRect();
+          var x = (e.clientX - r.left) / r.width - 0.5;
+          var y = (e.clientY - r.top) / r.height - 0.5;
+          card.style.transform = 'perspective(700px) rotateX(' + (-y * 6) + 'deg) rotateY(' + (x * 6) + 'deg) scale(1.02)';
+        });
+        card.addEventListener('mouseleave', function(){
+          card.style.transform = 'perspective(700px) rotateX(0) rotateY(0) scale(1)';
+        });
+      });
+    }
+  })();
+
+  // Vasca d'indaco: vuota di default, si riempie piano al passaggio del mouse.
+  // Ogni volta che il riempimento si completa, la vasca torna vuota e il colore cambia.
+  (function(){
+    var panel = document.getElementById('vatPanel');
+    var garment = document.getElementById('vatGarment');
+    var status = document.getElementById('vatStatus');
+    if (!panel) return;
+
+    var palette = [
+      { from:'#3E5C8A', mid:'#233A5E', deep:'#131F33', label:'Indaco'    },
+      { from:'#C97B54', mid:'#9C5233', deep:'#6B3620', label:'Ruggine'   },
+      { from:'#6B5A87', mid:'#3F3358', deep:'#221B32', label:'Melanzana' }
+    ];
+    var colorIndex = 0;
+    var target = 86;
+    var fillDuration = 3200;
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var rafId = null;
+    var filling = false;
+
+    function applyColor(c){
+      panel.style.setProperty('--dye-from', c.from);
+      panel.style.setProperty('--dye-mid', c.mid);
+      panel.style.setProperty('--dye-deep', c.deep);
+    }
+    function setTint(pct){ panel.style.setProperty('--tint', pct + '%'); }
+
+    // stato iniziale: vasca vuota, in attesa
+    applyColor(palette[colorIndex]);
+    setTint(0);
+    status.textContent = 'Passa il mouse';
+
+    function resetForNextTime(){
+      setTint(0);
+      garment.classList.remove('dipping');
+      colorIndex = (colorIndex + 1) % palette.length;
+      applyColor(palette[colorIndex]);
+      status.textContent = 'Passa il mouse';
+      filling = false;
+    }
+
+    function startFill(){
+      if (filling) return;
+      filling = true;
+      garment.classList.add('dipping');
+      status.textContent = 'Immersione…';
+
+      if (reduced) {
+        setTint(target);
+        status.textContent = 'Lotto tinto ✓';
+        setTimeout(resetForNextTime, 1200);
+        return;
+      }
+
+      var start = null;
+      function step(ts){
+        if (!start) start = ts;
+        var p = Math.min(1, (ts - start) / fillDuration);
+        var eased = 1 - Math.pow(1 - p, 2);
+        setTint((eased * target).toFixed(1));
+        if (p < 1) {
+          rafId = requestAnimationFrame(step);
+        } else {
+          status.textContent = 'Lotto tinto ✓';
+          garment.classList.remove('dipping');
+          setTimeout(resetForNextTime, 1000);
+        }
+      }
+      rafId = requestAnimationFrame(step);
+    }
+
+    panel.addEventListener('mouseenter', startFill);
+    panel.addEventListener('focus', startFill);
+  })();
+
+  // Navbar chiara solo mentre "Il processo" è dietro la barra
+  (function(){
+    var nav = document.querySelector('nav');
+    var darkSections = document.querySelectorAll('.processo');
+    if (!nav || !darkSections.length) return;
+    var ticking = false;
+    function update(){
+      var navH = nav.offsetHeight;
+      var overlapping = false;
+      darkSections.forEach(function(sec){
+        var r = sec.getBoundingClientRect();
+        // la navbar deve essere COMPLETAMENTE dentro la sezione scura,
+        // non basta un semplice sfioramento del bordo
+        if (r.top <= 0 && r.bottom >= navH) overlapping = true;
+      });
+      nav.classList.toggle('on-dark', overlapping);
+      ticking = false;
+    }
+    window.addEventListener('scroll', function(){
+      if (!ticking) { requestAnimationFrame(update); ticking = true; }
+    }, { passive:true });
+    window.addEventListener('resize', update);
+    update();
+  })();
+
+  // Count-up stats
+  (function(){
+    var stats = document.querySelectorAll('[data-count]');
+    var obs = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if (entry.isIntersecting) {
+          var el = entry.target;
+          var target = parseInt(el.getAttribute('data-count'), 10);
+          var start = null;
+          var duration = 1200;
+          function step(ts){
+            if (!start) start = ts;
+            var p = Math.min(1, (ts - start) / duration);
+            var eased = 1 - Math.pow(1 - p, 3);
+            el.textContent = Math.round(eased * target);
+            if (p < 1) requestAnimationFrame(step);
+          }
+          requestAnimationFrame(step);
+          obs.unobserve(el);
+        }
+      });
+    }, { threshold: 0.6 });
+    stats.forEach(function(s){ obs.observe(s); });
+  })();
+
+  // Magnetic button
+  (function(){
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    document.querySelectorAll('[data-magnetic]').forEach(function(btn){
+      btn.addEventListener('mousemove', function(e){
+        var r = btn.getBoundingClientRect();
+        var x = e.clientX - (r.left + r.width/2);
+        var y = e.clientY - (r.top + r.height/2);
+        btn.style.transform = 'translate(' + (x*0.25) + 'px,' + (y*0.4) + 'px)';
+      });
+      btn.addEventListener('mouseleave', function(){
+        btn.style.transform = 'translate(0,0)';
+      });
+    });
+  })();
+
+  // Custom cursor
+  (function(){
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    var dot = document.getElementById('cursorDot');
+    var ring = document.getElementById('cursorRing');
+    var mx=0,my=0, rx=0, ry=0;
+    window.addEventListener('mousemove', function(e){
+      mx = e.clientX; my = e.clientY;
+      dot.style.left = mx + 'px'; dot.style.top = my + 'px';
+    });
+    function loop(){
+      rx += (mx - rx) * 0.15;
+      ry += (my - ry) * 0.15;
+      ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+      requestAnimationFrame(loop);
+    }
+    loop();
+    document.querySelectorAll('a, button, .card').forEach(function(el){
+      el.addEventListener('mouseenter', function(){ ring.classList.add('grow'); });
+      el.addEventListener('mouseleave', function(){ ring.classList.remove('grow'); });
+    });
+  })();
+</script>
+
+</body>
+</html>
